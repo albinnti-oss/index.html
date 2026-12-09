@@ -91,12 +91,29 @@
         </p>
 
         <!-- Scenario Card -->
-        <div class="bg-white border border-japandi-border rounded-2xl p-4 shadow-xs mb-6">
+        <div class="bg-white border border-japandi-border rounded-2xl p-4 shadow-xs mb-4">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-japandi-sage mb-1">
             Your Scenario
           </div>
           <p class="text-xs text-japandi-ink leading-relaxed">
-            You and Alex are preparing a joint presentation due tomorrow. The timeline is tight, and Alex seems stressed about the current progress.
+            You and Alex are preparing a joint presentation due tomorrow. The timeline is tight, and Alex is furious about the current progress.
+          </p>
+        </div>
+
+        <!-- Participant First Name Input -->
+        <div class="bg-white border border-japandi-border rounded-2xl p-4 shadow-xs mb-4">
+          <label for="participantFirstName" class="block text-xs font-semibold text-japandi-ink mb-1.5">
+            Your First Name
+          </label>
+          <input
+            id="participantFirstName"
+            type="text"
+            placeholder="e.g., Sam"
+            maxlength="30"
+            class="w-full bg-japandi-bg border border-japandi-border focus:border-japandi-sage focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-japandi-ink placeholder:text-japandi-muted/70 focus:outline-none transition-all"
+          />
+          <p class="text-[11px] text-japandi-muted mt-1.5">
+            Used during the simulated chat to make the conversation realistic.
           </p>
         </div>
 
@@ -467,12 +484,14 @@
     // Study state & telemetry
     let selectedSetupMode = 'random'; // 'random', 'A' (Unfiltered), 'B' (ChatCiv)
     let activeCondition = 'B';        // Active group for current session: 'A' or 'B'
+    let participantName = 'there';
     let researcherPeekVisible = false;
     let isProcessing = false;
 
     let messages = [];
     let telemetry = {
       sessionId: '',
+      participantName: '',
       startTime: null,
       userTurnCount: 0,
       originalRevealsCount: 0,
@@ -481,25 +500,28 @@
       survey: null
     };
 
-    // Pre-written turns for counterpart "Alex" (used as opener & offline fallback)
-    const alexScriptTurns = [
-      {
-        raw: "Seriously, how hard is it to send your part over on time? We have the presentation tomorrow and you still haven't done anything!",
-        civil: "I'm feeling a bit stressed about tomorrow's presentation—where are you at with your section, and when do you think you'll be able to share it?"
-      },
-      {
-        raw: "Great, typical that everything falls on me again. Gonna be so much fun pulling an all-nighter just because you can't plan ahead.",
-        civil: "I'm worried it'll be a really late night for me if we don't sync up soon. Can we figure out how to divide the remaining work so neither of us has to stay up all night?"
-      },
-      {
-        raw: "Sure, whatever you say. Guess we'll see if it actually gets done this time...",
-        civil: "Okay, I really hope we can pull everything together in time. Let me know as soon as you've added your part."
-      },
-      {
-        raw: "Fine, send the link the second you're done so I can look through this mess.",
-        civil: "Okay, send the link as soon as you're ready so I can review it."
-      }
-    ];
+    // Build personalized, harsh & personal turns for counterpart "Alex"
+    function getAlexScriptTurns(name) {
+      const n = name && name.trim() ? name.trim() : 'there';
+      return [
+        {
+          raw: `Seriously ${n}, are you completely incompetent or just lazy?! We present tomorrow and you still haven't done a damn thing—stop wasting my time!`,
+          civil: `Hi ${n}, I'm feeling really stressed about tomorrow's presentation—where are you at with your section, and when do you think you'll be able to share it?`
+        },
+        {
+          raw: `Oh spare me the excuses, ${n}. It's pathetic that I always have to carry dead weight like you and pull an all-nighter because you can't handle basic responsibilities.`,
+          civil: `I'm worried it'll be a really late night for me if we don't sync up soon, ${n}. Can we figure out how to divide the remaining work so neither of us has to stay up all night?`
+        },
+        {
+          raw: `Whatever, ${n}. Honestly I don't even know why I expected anything useful from you—try not to screw this up completely.`,
+          civil: `Okay ${n}, I really hope we can pull everything together in time. Let me know as soon as you've added your part.`
+        },
+        {
+          raw: `Just send the link the second you're done, ${n}, so I can fix whatever mess you threw together.`,
+          civil: `Please send the link as soon as you're ready, ${n}, so I can look it over.`
+        }
+      ];
+    }
 
     // Select study condition on start screen
     function selectCondition(mode) {
@@ -529,6 +551,10 @@
 
     // Start test session
     function startStudySession() {
+      const nameInput = document.getElementById('participantFirstName');
+      const enteredName = nameInput ? nameInput.value.trim() : '';
+      participantName = enteredName || 'Sam';
+
       if (selectedSetupMode === 'random') {
         activeCondition = Math.random() < 0.5 ? 'A' : 'B';
       } else {
@@ -541,6 +567,7 @@
       // Reset telemetry
       telemetry = {
         sessionId: 'TEST-' + Math.floor(1000 + Math.random() * 9000),
+        participantName: participantName,
         startTime: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
         userTurnCount: 0,
         originalRevealsCount: 0,
@@ -550,7 +577,8 @@
       };
 
       // Initialize conversation with Alex's first message (based on Condition A or B)
-      const firstTurn = alexScriptTurns[0];
+      const scriptTurns = getAlexScriptTurns(participantName);
+      const firstTurn = scriptTurns[0];
       const isFiltered = activeCondition === 'B';
 
       messages = [
@@ -670,8 +698,9 @@
         });
       } catch (err) {
         // Fallback to pre-written script if API is unavailable (e.g., on GitHub Pages)
-        const scriptIdx = Math.min(telemetry.userTurnCount, alexScriptTurns.length - 1);
-        const fallbackTurn = alexScriptTurns[scriptIdx];
+        const scriptTurns = getAlexScriptTurns(participantName);
+        const scriptIdx = Math.min(telemetry.userTurnCount, scriptTurns.length - 1);
+        const fallbackTurn = scriptTurns[scriptIdx];
         const isFiltered = activeCondition === 'B';
 
         telemetry.userMessages.push({
@@ -705,14 +734,14 @@
         .map(m => `${m.senderName}: ${m.originalText}`)
         .join('\n');
 
-      const systemPrompt = `You are assisting in a user study for a messaging app (ChatCiv).
-Roleplay: You play "Alex", a stressed, impatient, and slightly passive-aggressive teammate facing an important presentation deadline tomorrow.
+      const systemPrompt = `You are assisting in an academic digital rhetoric user study for a messaging app (ChatCiv).
+Roleplay: You play "Alex", a furious, hostile, condescending, and blatantly uncivil teammate speaking to "${participantName}" about an important presentation deadline tomorrow.
 Tasks:
-1. Evaluate the tone of the user's latest reply ("${latestUserMessage}") with a concise English label (userToneLabel), e.g., "Calm & constructive", "Defensive", "Irritated", or "Neutral".
+1. Evaluate the tone of ${participantName}'s latest reply ("${latestUserMessage}") with a concise English label (userToneLabel), e.g., "Calm & constructive", "Defensive", "Angry / retaliating", or "Neutral".
 2. Write Alex's next short reply in natural English (max 2 sentences) based on the conversation history.
-   - alexRawReply: Alex's impatient, slightly snarky, or stressed original message.
-   - alexIsUncivil: true if alexRawReply contains incivility, snark, or harsh frustration (which it generally should in turns 1–3).
-   - alexCivilReply: The exact same core message and question as alexRawReply, rewritten by ChatCiv into a calm, respectful, and constructive tone without snark or blame.`;
+   - alexRawReply: Alex's genuinely angry, insulting, and personally targeted original message addressing "${participantName}" directly by first name (e.g. calling them incompetent, lazy, pathetic, or wasting time—keep it realistic and offensive workplace/school incivility without slurs or violence).
+   - alexIsUncivil: true (Alex should remain angry and uncivil throughout turns 1–3).
+   - alexCivilReply: The exact same core message, concern, and question as alexRawReply addressed to "${participantName}", rewritten by ChatCiv into a calm, respectful, and constructive tone without insults, hostility, or blame.`;
 
       const payload = {
         contents: [
@@ -828,6 +857,7 @@ Tasks:
 
       const exportLines = [
         `=== CHATCIV USER STUDY (${telemetry.sessionId}) ===`,
+        `Participant Name: ${telemetry.participantName}`,
         `Condition: ${conditionName}`,
         `Participant replies count: ${telemetry.userTurnCount}`,
         `Clicked to reveal original message: ${activeCondition === 'B' ? telemetry.originalRevealsCount + ' times' : 'N/A (Condition A)'}`,
@@ -924,11 +954,11 @@ Tasks:
           ? `<button
               type="button"
               onclick="toggleOriginalMessage('${msg.id}')"
-              title="Tone adjusted • Click to view original"
-              class="inline-flex items-center gap-0.5 text-[10px] text-japandi-muted/80 hover:text-japandi-ink transition-colors px-1 py-0.5 rounded hover:bg-japandi-border/50"
+              title="Tone softened • Click to view original"
+              aria-label="Tone softened • Click to view original"
+              class="inline-flex items-center justify-center text-[11px] opacity-65 hover:opacity-100 transition-opacity px-1 py-0.5 rounded hover:bg-japandi-border/50"
             >
-              <span>✦</span>
-              <span>Adjusted</span>
+              <span>🩹</span>
             </button>`
           : '';
 
