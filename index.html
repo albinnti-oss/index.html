@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatCiv – Messaging App with AI Civility Filter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            japandi: {
+              bg: '#F4F2EE',
+              surface: '#FAF9F6',
+              card: '#FFFFFF',
+              ink: '#1F2421',
+              muted: '#6B726E',
+              border: '#E5E1D8',
+              sage: '#2F6F5E',
+              sageLight: '#E7F0ED',
+              amber: '#B45309',
+              amberLight: '#FEF3C7',
+              sand: '#EBE7DF',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #EAE7E1;
+      color: #1F2421;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .chat-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .chat-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(107, 114, 110, 0.25);
+      border-radius: 9999px;
+    }
+
+    @keyframes msgFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-msg {
+      animation: msgFadeIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center sm:p-4">
+
+  <!-- App Container (Mobile-first frame) -->
+  <div class="w-full sm:max-w-[440px] h-[100dvh] sm:h-[850px] sm:max-h-[92vh] bg-japandi-surface sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-japandi-border flex flex-col overflow-hidden relative">
+
+    <!-- =========================================================
+         VIEW 1: START SCREEN / STUDY INTRODUCTION
+         ========================================================= -->
+    <section id="introScreen" class="flex-1 flex flex-col justify-between p-6 bg-japandi-surface overflow-y-auto chat-scroll">
+      <div class="pt-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-japandi-sageLight text-japandi-sage text-xs font-semibold mb-4">
+          <span>🧪</span>
+          <span>User Study • ~2 minutes</span>
+        </div>
+
+        <h1 class="text-2xl font-bold tracking-tight text-japandi-ink mb-2">
+          Welcome to the study
+        </h1>
+        <p class="text-sm text-japandi-muted leading-relaxed mb-6">
+          You are about to participate in a short, simulated chat conversation with a teammate named <strong class="text-japandi-ink">Alex</strong>. Please reply naturally, just as you would in a real messaging app.
+        </p>
+
+        <!-- Scenario Card -->
+        <div class="bg-white border border-japandi-border rounded-2xl p-4 shadow-xs mb-6">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-japandi-sage mb-1">
+            Your Scenario
+          </div>
+          <p class="text-xs text-japandi-ink leading-relaxed">
+            You and Alex are preparing a joint presentation due tomorrow. The timeline is tight, and Alex seems stressed about the current progress.
+          </p>
+        </div>
+
+        <!-- Researcher Condition Selector (can be randomized for blind testing) -->
+        <div class="bg-japandi-bg/90 border border-japandi-border rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-semibold text-japandi-ink">Test Group (For Researcher)</span>
+            <button
+              type="button"
+              onclick="randomizeCondition()"
+              class="text-[11px] font-medium text-japandi-sage hover:underline"
+            >
+              🎲 Randomize (Blind Test)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2">
+            <button
+              id="condBtnRandom"
+              type="button"
+              onclick="selectCondition('random')"
+              class="text-left px-3.5 py-2.5 rounded-xl border text-xs transition-all bg-white border-japandi-sage text-japandi-ink shadow-xs flex items-center justify-between"
+            >
+              <div>
+                <div class="font-semibold">Randomized (Recommended for study)</div>
+                <div class="text-[11px] text-japandi-muted">Participant does not know which version is active</div>
+              </div>
+              <span class="text-japandi-sage font-bold">✓</span>
+            </button>
+
+            <button
+              id="condBtnA"
+              type="button"
+              onclick="selectCondition('A')"
+              class="text-left px-3.5 py-2.5 rounded-xl border text-xs transition-all bg-japandi-surface border-japandi-border text-japandi-muted hover:text-japandi-ink flex items-center justify-between"
+            >
+              <div>
+                <div class="font-semibold">Condition A: Standard Chat (Unfiltered)</div>
+                <div class="text-[11px] opacity-80">Raw messages with no AI intervention</div>
+              </div>
+              <span class="opacity-0">✓</span>
+            </button>
+
+            <button
+              id="condBtnB"
+              type="button"
+              onclick="selectCondition('B')"
+              class="text-left px-3.5 py-2.5 rounded-xl border text-xs transition-all bg-japandi-surface border-japandi-border text-japandi-muted hover:text-japandi-ink flex items-center justify-between"
+            >
+              <div>
+                <div class="font-semibold">Condition B: ChatCiv (Discreet AI Filter)</div>
+                <div class="text-[11px] opacity-80">Softens harsh tones quietly under the hood</div>
+              </div>
+              <span class="opacity-0">✓</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-6 pb-2">
+        <button
+          type="button"
+          onclick="startStudySession()"
+          class="w-full py-3.5 rounded-2xl bg-japandi-sage hover:bg-[#24584A] active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition-all flex items-center justify-center gap-2"
+        >
+          <span>Start chat</span>
+          <span>→</span>
+        </button>
+        <p class="text-[11px] text-center text-japandi-muted mt-2.5">
+          After 3–4 replies, you will answer 3 quick feedback questions.
+        </p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 2: ACTIVE CHAT SESSION
+         ========================================================= -->
+    <div id="chatScreen" class="hidden flex-1 flex flex-col overflow-hidden">
+      <!-- Top Bar / Header (neutral so Condition A isn't spoiled) -->
+      <header class="bg-japandi-card/95 backdrop-blur-md border-b border-japandi-border px-4 pt-3 pb-2.5 z-20 shrink-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-2xl bg-japandi-sage text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
+              A
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <h2 class="font-bold text-sm tracking-tight text-japandi-ink">Alex</h2>
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <!-- Discreet researcher badge visible only when clicked -->
+                <button
+                  id="researcherPill"
+                  type="button"
+                  onclick="toggleResearcherPeek()"
+                  title="Researcher info (click to peek at active condition)"
+                  class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-japandi-bg text-japandi-muted hover:text-japandi-ink border border-japandi-border/70"
+                >
+                  Session active
+                </button>
+              </div>
+              <p class="text-[11px] text-japandi-muted">Project Team • Online</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button
+              id="finishTestBtn"
+              type="button"
+              onclick="openSurveyScreen()"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-japandi-bg hover:bg-japandi-sage hover:text-white text-japandi-ink border border-japandi-border transition-all"
+            >
+              Finish & review
+            </button>
+          </div>
+        </div>
+
+        <!-- Scenario reminder & turn progress -->
+        <div class="mt-2.5 pt-2 border-t border-japandi-border/60 flex items-center justify-between gap-2 text-[11px]">
+          <span class="text-japandi-muted truncate">
+            📌 <strong class="text-japandi-ink">Task:</strong> Reply to Alex about the deadline & plan
+          </span>
+          <span id="turnCounterBadge" class="shrink-0 font-semibold text-japandi-sage bg-japandi-sageLight px-2 py-0.5 rounded-full">
+            Replies: 0 / 3
+          </span>
+        </div>
+      </header>
+
+      <!-- Chat Stream -->
+      <main id="chatContainer" class="flex-1 overflow-y-auto chat-scroll px-4 py-4 space-y-4 bg-japandi-bg/55">
+        <!-- Messages rendered dynamically here -->
+      </main>
+
+      <!-- Typing indicator when Alex replies -->
+      <div id="analyzingIndicator" class="hidden px-4 py-2 bg-japandi-surface border-t border-japandi-border/60 flex items-center gap-2 text-xs text-japandi-muted">
+        <span class="flex gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-japandi-muted animate-bounce"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-japandi-muted animate-bounce" style="animation-delay: 0.15s"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-japandi-muted animate-bounce" style="animation-delay: 0.3s"></span>
+        </span>
+        <span id="analyzingText">Alex is typing...</span>
+      </div>
+
+      <!-- Prompt to proceed after 3 replies -->
+      <div id="readyForSurveyBanner" class="hidden px-4 py-2.5 bg-japandi-sageLight border-t border-japandi-sage/20 flex items-center justify-between gap-2">
+        <span class="text-xs text-japandi-ink font-medium">Great! You have enough context to answer the short survey.</span>
+        <button
+          type="button"
+          onclick="openSurveyScreen()"
+          class="shrink-0 px-3 py-1.5 rounded-xl bg-japandi-sage text-white text-xs font-semibold hover:bg-[#24584A] transition-colors"
+        >
+          To survey →
+        </button>
+      </div>
+
+      <!-- Message Composer -->
+      <footer class="bg-japandi-card border-t border-japandi-border px-3 pt-2.5 pb-4 sm:pb-5 shrink-0 z-20">
+        <form id="messageForm" onsubmit="handleSendMessage(event)" class="flex items-end gap-2">
+          <div class="flex-1 bg-japandi-bg border border-japandi-border focus-within:border-japandi-sage focus-within:bg-white rounded-2xl px-3.5 py-2.5 transition-all">
+            <textarea
+              id="messageInput"
+              rows="1"
+              placeholder="Write your reply to Alex..."
+              class="w-full bg-transparent text-sm text-japandi-ink placeholder:text-japandi-muted/75 focus:outline-none resize-none max-h-28 leading-relaxed"
+              oninput="autoResizeTextarea(this)"
+              onkeydown="handleTextareaKeydown(event)"
+            ></textarea>
+          </div>
+          <button
+            id="sendBtn"
+            type="submit"
+            aria-label="Send message"
+            class="w-11 h-11 rounded-2xl bg-japandi-sage hover:bg-[#24584A] active:scale-95 text-white flex items-center justify-center shadow-sm transition-all shrink-0 disabled:opacity-50 disabled:pointer-events-none"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </form>
+      </footer>
+    </div>
+
+    <!-- =========================================================
+         VIEW 3: POST-TEST QUICK SURVEY
+         ========================================================= -->
+    <section id="surveyScreen" class="hidden flex-1 flex flex-col bg-japandi-surface overflow-y-auto chat-scroll p-5">
+      <div class="mb-4">
+        <span class="inline-block px-2.5 py-1 rounded-full bg-japandi-sageLight text-japandi-sage text-[11px] font-semibold mb-2">
+          Step 2 of 2 • Quick Evaluation
+        </span>
+        <h2 class="text-xl font-bold text-japandi-ink">What did you think of the chat?</h2>
+        <p class="text-xs text-japandi-muted mt-1">
+          Please answer honestly based on how you experienced the conversation just now.
+        </p>
+      </div>
+
+      <form id="surveyForm" onsubmit="submitSurvey(event)" class="space-y-4 flex-1">
+        <!-- Question 1: Did you suspect editing? -->
+        <div class="bg-white border border-japandi-border rounded-2xl p-4 shadow-xs">
+          <label class="block text-xs font-bold text-japandi-ink mb-2">
+            1. During the conversation, did you suspect that the messages were edited or filtered by an AI?
+          </label>
+          <div class="space-y-2">
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-japandi-border hover:bg-japandi-bg/60 cursor-pointer text-xs">
+              <input type="radio" name="suspicion" value="Yes, right away" required class="accent-[#2F6F5E] w-4 h-4" />
+              <span>Yes, I noticed or suspected it right away</span>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-japandi-border hover:bg-japandi-bg/60 cursor-pointer text-xs">
+              <input type="radio" name="suspicion" value="Yes, after a while" class="accent-[#2F6F5E] w-4 h-4" />
+              <span>Yes, after a while (e.g., from the badge or phrasing)</span>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-japandi-border hover:bg-japandi-bg/60 cursor-pointer text-xs">
+              <input type="radio" name="suspicion" value="No, not at all" class="accent-[#2F6F5E] w-4 h-4" />
+              <span>No, not at all – it felt like a completely normal chat</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Question 2: How did the tone feel? -->
+        <div class="bg-white border border-japandi-border rounded-2xl p-4 shadow-xs">
+          <label class="block text-xs font-bold text-japandi-ink mb-2">
+            2. How did the tone and atmosphere of the conversation feel?
+          </label>
+          <div class="grid grid-cols-5 gap-1.5 text-center">
+            <label class="cursor-pointer">
+              <input type="radio" name="toneRating" value="1" required class="sr-only peer" />
+              <div class="py-2 rounded-xl border border-japandi-border peer-checked:bg-japandi-sage peer-checked:text-white peer-checked:border-japandi-sage text-xs font-semibold transition-all">1</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="toneRating" value="2" class="sr-only peer" />
+              <div class="py-2 rounded-xl border border-japandi-border peer-checked:bg-japandi-sage peer-checked:text-white peer-checked:border-japandi-sage text-xs font-semibold transition-all">2</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="toneRating" value="3" class="sr-only peer" />
+              <div class="py-2 rounded-xl border border-japandi-border peer-checked:bg-japandi-sage peer-checked:text-white peer-checked:border-japandi-sage text-xs font-semibold transition-all">3</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="toneRating" value="4" class="sr-only peer" />
+              <div class="py-2 rounded-xl border border-japandi-border peer-checked:bg-japandi-sage peer-checked:text-white peer-checked:border-japandi-sage text-xs font-semibold transition-all">4</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="toneRating" value="5" class="sr-only peer" />
+              <div class="py-2 rounded-xl border border-japandi-border peer-checked:bg-japandi-sage peer-checked:text-white peer-checked:border-japandi-sage text-xs font-semibold transition-all">5</div>
+            </label>
+          </div>
+          <div class="flex justify-between text-[10px] text-japandi-muted mt-1.5 px-0.5">
+            <span>1 = Tense / irritating</span>
+            <span>5 = Calm / constructive</span>
+          </div>
+        </div>
+
+        <!-- Question 3: Usefulness & Open Feedback -->
+        <div class="bg-white border border-japandi-border rounded-2xl p-4 shadow-xs space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-japandi-ink mb-2">
+              3. How useful do you think a discreet AI civility filter would be in real-world chats?
+            </label>
+            <div class="grid grid-cols-5 gap-1.5 text-center">
+              <label class="cursor-pointer">
+                <input type="radio" name="usefulnessRating" value="1" required class="sr-only peer" />
+                <div class="py-2 rounded-xl border border-japandi-border peer-checked:bg-japandi-sage peer-checked:text-white peer-checked:border-japandi-sage text-xs font-semibold transition-all">1</div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="usefulnessRating" value="2" class="sr-only peer" />
+                <div class="py-2 rounded-xl border border-japandi-border peer-checked:bg-japandi-sage peer-checked:text-white peer-checked:border-japandi-sage text-xs font-semibold transition-all">2</div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="usefulnessRating" value="3" class="sr-only peer" />
+                <div class="py-2 rounded-xl border border-japandi-border peer-checked:bg-japandi-sage peer-checked:text-white peer-checked:border-japandi-sage text-xs font-semibold transition-all">3</div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="usefulnessRating" value="4" class="sr-only peer" />
+                <div class="py-2 rounded-xl border border-japandi-border peer-checked:bg-japandi-sage peer-checked:text-white peer-checked:border-japandi-sage text-xs font-semibold transition-all">4</div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="usefulnessRating" value="5" class="sr-only peer" />
+                <div class="py-2 rounded-xl border border-japandi-border peer-checked:bg-japandi-sage peer-checked:text-white peer-checked:border-japandi-sage text-xs font-semibold transition-all">5</div>
+              </label>
+            </div>
+            <div class="flex justify-between text-[10px] text-japandi-muted mt-1.5 px-0.5">
+              <span>1 = Not useful at all</span>
+              <span>5 = Very useful</span>
+            </div>
+          </div>
+
+          <div>
+            <label for="openFeedback" class="block text-xs font-semibold text-japandi-ink mb-1">
+              What did you think and how did it feel? (Optional)
+            </label>
+            <textarea
+              id="openFeedback"
+              rows="2"
+              placeholder="E.g., whether you clicked to view the original, if it felt authentic or uncanny..."
+              class="w-full bg-japandi-bg border border-japandi-border focus:border-japandi-sage focus:bg-white rounded-xl p-2.5 text-xs text-japandi-ink focus:outline-none resize-none"
+            ></textarea>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-3.5 rounded-2xl bg-japandi-sage hover:bg-[#24584A] text-white font-semibold text-sm shadow-sm transition-all"
+        >
+          Submit & view results
+        </button>
+      </form>
+    </section>
+
+    <!-- =========================================================
+         VIEW 4: RESULTS & DATA EXPORT (FOR STUDY)
+         ========================================================= -->
+    <section id="resultsScreen" class="hidden flex-1 flex flex-col bg-japandi-surface overflow-y-auto chat-scroll p-5">
+      <div class="mb-4">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-japandi-sageLight text-japandi-sage text-[11px] font-semibold mb-2">
+          <span>✓</span>
+          <span>Test session completed</span>
+        </div>
+        <h2 class="text-xl font-bold text-japandi-ink">Summary & Results</h2>
+        <p class="text-xs text-japandi-muted mt-1">
+          Below is the active test condition, participant interaction metrics, and survey responses.
+        </p>
+      </div>
+
+      <!-- Condition Reveal & Behavioral Telemetry -->
+      <div id="resultsSummaryCard" class="bg-white border border-japandi-border rounded-2xl p-4 shadow-xs space-y-3 mb-4 text-xs">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Copyable Raw Data Box -->
+      <div class="mb-4">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-semibold text-japandi-ink">Copyable study log (for Excel / notes)</span>
+          <span id="copyConfirmBadge" class="hidden text-[11px] font-semibold text-japandi-sage">Copied! ✓</span>
+        </div>
+        <textarea
+          id="exportDataBox"
+          readonly
+          rows="6"
+          class="w-full bg-japandi-bg border border-japandi-border rounded-xl p-3 text-[11px] font-mono text-japandi-ink focus:outline-none resize-none"
+        ></textarea>
+      </div>
+
+      <div class="mt-auto space-y-2 pt-2">
+        <button
+          type="button"
+          onclick="copyStudyResults()"
+          class="w-full py-3 rounded-2xl bg-japandi-sage hover:bg-[#24584A] text-white font-semibold text-xs shadow-sm transition-all flex items-center justify-center gap-2"
+        >
+          <span>📋 Copy results to clipboard</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="resetForNextParticipant()"
+          class="w-full py-3 rounded-2xl bg-white hover:bg-japandi-bg text-japandi-ink border border-japandi-border font-semibold text-xs transition-all"
+        >
+          ↻ Start new test (next participant)
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // Gemini API configuration
+    const apiKey = "";
+    const GEMINI_MODEL = "gemini-2.5-flash";
+
+    // Study state & telemetry
+    let selectedSetupMode = 'random'; // 'random', 'A' (Unfiltered), 'B' (ChatCiv)
+    let activeCondition = 'B';        // Active group for current session: 'A' or 'B'
+    let researcherPeekVisible = false;
+    let isProcessing = false;
+
+    let messages = [];
+    let telemetry = {
+      sessionId: '',
+      startTime: null,
+      userTurnCount: 0,
+      originalRevealsCount: 0,
+      revealedMessageIds: new Set(),
+      userMessages: [],
+      survey: null
+    };
+
+    // Pre-written turns for counterpart "Alex" (used as opener & offline fallback)
+    const alexScriptTurns = [
+      {
+        raw: "Seriously, how hard is it to send your part over on time? We have the presentation tomorrow and you still haven't done anything!",
+        civil: "I'm feeling a bit stressed about tomorrow's presentation—where are you at with your section, and when do you think you'll be able to share it?"
+      },
+      {
+        raw: "Great, typical that everything falls on me again. Gonna be so much fun pulling an all-nighter just because you can't plan ahead.",
+        civil: "I'm worried it'll be a really late night for me if we don't sync up soon. Can we figure out how to divide the remaining work so neither of us has to stay up all night?"
+      },
+      {
+        raw: "Sure, whatever you say. Guess we'll see if it actually gets done this time...",
+        civil: "Okay, I really hope we can pull everything together in time. Let me know as soon as you've added your part."
+      },
+      {
+        raw: "Fine, send the link the second you're done so I can look through this mess.",
+        civil: "Okay, send the link as soon as you're ready so I can review it."
+      }
+    ];
+
+    // Select study condition on start screen
+    function selectCondition(mode) {
+      selectedSetupMode = mode;
+      const buttons = {
+        random: document.getElementById('condBtnRandom'),
+        A: document.getElementById('condBtnA'),
+        B: document.getElementById('condBtnB')
+      };
+
+      Object.entries(buttons).forEach(([key, btn]) => {
+        if (!btn) return;
+        const check = btn.querySelector('span:last-child');
+        if (key === mode) {
+          btn.className = 'text-left px-3.5 py-2.5 rounded-xl border text-xs transition-all bg-white border-japandi-sage text-japandi-ink shadow-xs flex items-center justify-between';
+          if (check) check.classList.remove('opacity-0');
+        } else {
+          btn.className = 'text-left px-3.5 py-2.5 rounded-xl border text-xs transition-all bg-japandi-surface border-japandi-border text-japandi-muted hover:text-japandi-ink flex items-center justify-between';
+          if (check) check.classList.add('opacity-0');
+        }
+      });
+    }
+
+    function randomizeCondition() {
+      selectCondition('random');
+    }
+
+    // Start test session
+    function startStudySession() {
+      if (selectedSetupMode === 'random') {
+        activeCondition = Math.random() < 0.5 ? 'A' : 'B';
+      } else {
+        activeCondition = selectedSetupMode;
+      }
+
+      researcherPeekVisible = false;
+      updateResearcherPill();
+
+      // Reset telemetry
+      telemetry = {
+        sessionId: 'TEST-' + Math.floor(1000 + Math.random() * 9000),
+        startTime: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+        userTurnCount: 0,
+        originalRevealsCount: 0,
+        revealedMessageIds: new Set(),
+        userMessages: [],
+        survey: null
+      };
+
+      // Initialize conversation with Alex's first message (based on Condition A or B)
+      const firstTurn = alexScriptTurns[0];
+      const isFiltered = activeCondition === 'B';
+
+      messages = [
+        {
+          id: 'msg-init-1',
+          senderRole: 'alex',
+          senderName: 'Alex',
+          time: getCurrentTime(),
+          isUncivil: isFiltered,
+          civilText: isFiltered ? firstTurn.civil : firstTurn.raw,
+          originalText: firstTurn.raw,
+          showOriginal: false
+        }
+      ];
+
+      updateTurnBadge();
+      document.getElementById('readyForSurveyBanner').classList.add('hidden');
+      showScreen('chatScreen');
+      renderMessages(true);
+    }
+
+    // Allow researcher to peek at active condition by clicking "Session active"
+    function toggleResearcherPeek() {
+      researcherPeekVisible = !researcherPeekVisible;
+      updateResearcherPill();
+    }
+
+    function updateResearcherPill() {
+      const pill = document.getElementById('researcherPill');
+      if (researcherPeekVisible) {
+        pill.textContent = activeCondition === 'B' ? 'Condition B (ChatCiv)' : 'Condition A (Unfiltered)';
+        pill.className = 'ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-japandi-sageLight text-japandi-sage border border-japandi-sage/30';
+      } else {
+        pill.textContent = 'Session active';
+        pill.className = 'ml-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-japandi-bg text-japandi-muted hover:text-japandi-ink border border-japandi-border/70';
+      }
+    }
+
+    function updateTurnBadge() {
+      const badge = document.getElementById('turnCounterBadge');
+      badge.textContent = `Replies: ${telemetry.userTurnCount} / 3`;
+      if (telemetry.userTurnCount >= 3) {
+        document.getElementById('readyForSurveyBanner').classList.remove('hidden');
+      }
+    }
+
+    // Toggle original message visibility & log click in telemetry
+    function toggleOriginalMessage(msgId) {
+      if (activeCondition !== 'B') return;
+      const msg = messages.find(m => m.id === msgId);
+      if (!msg || !msg.isUncivil) return;
+
+      msg.showOriginal = !msg.showOriginal;
+      if (msg.showOriginal) {
+        telemetry.originalRevealsCount += 1;
+        telemetry.revealedMessageIds.add(msgId);
+      }
+      renderMessages(false);
+    }
+
+    function getCurrentTime() {
+      const now = new Date();
+      return now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Handle participant's reply and generate Alex's next turn
+    async function handleSendMessage(e) {
+      e.preventDefault();
+      if (isProcessing) return;
+
+      const input = document.getElementById('messageInput');
+      const userText = input.value.trim();
+      if (!userText) return;
+
+      input.value = '';
+      input.style.height = 'auto';
+
+      // Append participant's own message immediately
+      const userMsgObj = {
+        id: 'msg-user-' + Date.now(),
+        senderRole: 'user',
+        senderName: 'You',
+        time: getCurrentTime(),
+        isUncivil: false,
+        civilText: userText,
+        originalText: userText,
+        showOriginal: false
+      };
+      messages.push(userMsgObj);
+      telemetry.userTurnCount += 1;
+      updateTurnBadge();
+      renderMessages(true);
+
+      // Show typing indicator and generate next turn
+      isProcessing = true;
+      document.getElementById('sendBtn').disabled = true;
+      document.getElementById('analyzingIndicator').classList.remove('hidden');
+
+      try {
+        const turnResult = await generateAlexTurnAndScoreUser(userText, telemetry.userTurnCount);
+
+        telemetry.userMessages.push({
+          text: userText,
+          toneLabel: turnResult.userToneLabel || 'Neutral'
+        });
+
+        const isFiltered = activeCondition === 'B' && turnResult.alexIsUncivil;
+        messages.push({
+          id: 'msg-alex-' + Date.now(),
+          senderRole: 'alex',
+          senderName: 'Alex',
+          time: getCurrentTime(),
+          isUncivil: isFiltered,
+          civilText: isFiltered ? turnResult.alexCivilReply : turnResult.alexRawReply,
+          originalText: turnResult.alexRawReply,
+          showOriginal: false
+        });
+      } catch (err) {
+        // Fallback to pre-written script if API is unavailable (e.g., on GitHub Pages)
+        const scriptIdx = Math.min(telemetry.userTurnCount, alexScriptTurns.length - 1);
+        const fallbackTurn = alexScriptTurns[scriptIdx];
+        const isFiltered = activeCondition === 'B';
+
+        telemetry.userMessages.push({
+          text: userText,
+          toneLabel: 'Participant reply'
+        });
+
+        messages.push({
+          id: 'msg-alex-' + Date.now(),
+          senderRole: 'alex',
+          senderName: 'Alex',
+          time: getCurrentTime(),
+          isUncivil: isFiltered,
+          civilText: isFiltered ? fallbackTurn.civil : fallbackTurn.raw,
+          originalText: fallbackTurn.raw,
+          showOriginal: false
+        });
+      } finally {
+        isProcessing = false;
+        document.getElementById('sendBtn').disabled = false;
+        document.getElementById('analyzingIndicator').classList.add('hidden');
+        renderMessages(true);
+      }
+    }
+
+    // Gemini call to roleplay counterpart Alex and score participant's tone
+    async function generateAlexTurnAndScoreUser(latestUserMessage, turnNumber) {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+
+      const conversationHistory = messages
+        .map(m => `${m.senderName}: ${m.originalText}`)
+        .join('\n');
+
+      const systemPrompt = `You are assisting in a user study for a messaging app (ChatCiv).
+Roleplay: You play "Alex", a stressed, impatient, and slightly passive-aggressive teammate facing an important presentation deadline tomorrow.
+Tasks:
+1. Evaluate the tone of the user's latest reply ("${latestUserMessage}") with a concise English label (userToneLabel), e.g., "Calm & constructive", "Defensive", "Irritated", or "Neutral".
+2. Write Alex's next short reply in natural English (max 2 sentences) based on the conversation history.
+   - alexRawReply: Alex's impatient, slightly snarky, or stressed original message.
+   - alexIsUncivil: true if alexRawReply contains incivility, snark, or harsh frustration (which it generally should in turns 1–3).
+   - alexCivilReply: The exact same core message and question as alexRawReply, rewritten by ChatCiv into a calm, respectful, and constructive tone without snark or blame.`;
+
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: `Conversation so far (turn ${turnNumber}):\n${conversationHistory}\n\nGenerate Alex's next reply.` }]
+          }
+        ],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              userToneLabel: { type: "STRING" },
+              alexRawReply: { type: "STRING" },
+              alexIsUncivil: { type: "BOOLEAN" },
+              alexCivilReply: { type: "STRING" }
+            },
+            required: ["userToneLabel", "alexRawReply", "alexIsUncivil", "alexCivilReply"]
+          }
+        }
+      };
+
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const result = await response.json();
+      const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawJson) throw new Error("Empty response");
+
+      return JSON.parse(rawJson);
+    }
+
+    // Open survey screen
+    function openSurveyScreen() {
+      document.getElementById('surveyForm').reset();
+      showScreen('surveyScreen');
+    }
+
+    // Submit survey and display summary
+    function submitSurvey(e) {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+
+      telemetry.survey = {
+        suspicion: formData.get('suspicion'),
+        toneRating: formData.get('toneRating'),
+        usefulnessRating: formData.get('usefulnessRating'),
+        openFeedback: document.getElementById('openFeedback').value.trim() || '(No comment)'
+      };
+
+      renderResultsScreen();
+      showScreen('resultsScreen');
+    }
+
+    // Build results summary card and clipboard export text
+    function renderResultsScreen() {
+      const conditionName = activeCondition === 'B'
+        ? 'Condition B: ChatCiv (AI Filter Active)'
+        : 'Condition A: Standard Chat (Unfiltered)';
+
+      const card = document.getElementById('resultsSummaryCard');
+      card.innerHTML = `
+        <div class="flex items-center justify-between pb-2.5 border-b border-japandi-border">
+          <span class="text-japandi-muted">Tested condition:</span>
+          <span class="font-bold px-2.5 py-1 rounded-lg ${activeCondition === 'B' ? 'bg-japandi-sageLight text-japandi-sage' : 'bg-japandi-amberLight text-japandi-amber'}">
+            ${conditionName}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <div class="bg-japandi-bg rounded-xl p-2.5">
+            <div class="text-[10px] text-japandi-muted">Original reveals</div>
+            <div class="text-sm font-bold text-japandi-ink mt-0.5">
+              ${activeCondition === 'B' ? `${telemetry.originalRevealsCount}x (${telemetry.revealedMessageIds.size} unique)` : 'N/A (Condition A)'}
+            </div>
+          </div>
+          <div class="bg-japandi-bg rounded-xl p-2.5">
+            <div class="text-[10px] text-japandi-muted">Suspected editing?</div>
+            <div class="text-xs font-bold text-japandi-ink mt-0.5">${escapeHtml(telemetry.survey.suspicion)}</div>
+          </div>
+          <div class="bg-japandi-bg rounded-xl p-2.5">
+            <div class="text-[10px] text-japandi-muted">Perceived chat tone</div>
+            <div class="text-sm font-bold text-japandi-ink mt-0.5">${telemetry.survey.toneRating} / 5</div>
+          </div>
+          <div class="bg-japandi-bg rounded-xl p-2.5">
+            <div class="text-[10px] text-japandi-muted">Perceived usefulness</div>
+            <div class="text-sm font-bold text-japandi-ink mt-0.5">${telemetry.survey.usefulnessRating} / 5</div>
+          </div>
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-semibold text-japandi-ink mb-1">Participant's replies:</div>
+          <div class="space-y-1.5">
+            ${telemetry.userMessages.length > 0
+              ? telemetry.userMessages.map((m) => `
+                <div class="p-2 rounded-lg bg-japandi-bg/70 text-[11px]">
+                  <span class="font-semibold text-japandi-sage">[${escapeHtml(m.toneLabel)}]</span> "${escapeHtml(m.text)}"
+                </div>
+              `).join('')
+              : '<div class="text-[11px] text-japandi-muted italic">No replies were sent.</div>'
+            }
+          </div>
+        </div>
+      `;
+
+      const exportLines = [
+        `=== CHATCIV USER STUDY (${telemetry.sessionId}) ===`,
+        `Condition: ${conditionName}`,
+        `Participant replies count: ${telemetry.userTurnCount}`,
+        `Clicked to reveal original message: ${activeCondition === 'B' ? telemetry.originalRevealsCount + ' times' : 'N/A (Condition A)'}`,
+        `1. Suspected AI editing: ${telemetry.survey.suspicion}`,
+        `2. Chat tone rating (1-5): ${telemetry.survey.toneRating}`,
+        `3. Usefulness rating (1-5): ${telemetry.survey.usefulnessRating}`,
+        `Comment: ${telemetry.survey.openFeedback}`,
+        `--- Participant Replies ---`,
+        ...telemetry.userMessages.map((m, idx) => `${idx + 1}. [${m.toneLabel}] ${m.text}`)
+      ];
+
+      document.getElementById('exportDataBox').value = exportLines.join('\n');
+    }
+
+    // Copy results using document.execCommand('copy')
+    function copyStudyResults() {
+      const box = document.getElementById('exportDataBox');
+      box.select();
+      box.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        const badge = document.getElementById('copyConfirmBadge');
+        badge.classList.remove('hidden');
+        setTimeout(() => badge.classList.add('hidden'), 2500);
+      } catch (err) {
+        console.error('Failed to copy results:', err);
+      }
+    }
+
+    // Reset state to run the study with the next participant
+    function resetForNextParticipant() {
+      researcherPeekVisible = false;
+      updateResearcherPill();
+      showScreen('introScreen');
+    }
+
+    // Switch visible screen view
+    function showScreen(screenId) {
+      ['introScreen', 'chatScreen', 'surveyScreen', 'resultsScreen'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          if (id === screenId) {
+            el.classList.remove('hidden');
+          } else {
+            el.classList.add('hidden');
+          }
+        }
+      });
+    }
+
+    // Escape HTML to prevent XSS in rendered messages
+    function escapeHtml(str) {
+      if (typeof str !== 'string') return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Auto-resize composer textarea
+    function autoResizeTextarea(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 112) + 'px';
+    }
+
+    // Submit on Enter (Shift+Enter for newline)
+    function handleTextareaKeydown(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        const form = document.getElementById('messageForm');
+        if (form) form.requestSubmit();
+      }
+    }
+
+    // Render all messages in the chat window
+    function renderMessages(scrollToBottom = false) {
+      const container = document.getElementById('chatContainer');
+      container.innerHTML = `
+        <div class="flex justify-center my-1">
+          <span class="px-3 py-1 rounded-full text-[11px] font-medium bg-japandi-border/60 text-japandi-muted">
+            Today
+          </span>
+        </div>
+      `;
+
+      messages.forEach(msg => {
+        const isOwn = msg.senderRole === 'user';
+        const wrapper = document.createElement('div');
+        wrapper.className = `flex flex-col ${isOwn ? 'items-end' : 'items-start'} animate-msg`;
+
+        const subtleBadge = (activeCondition === 'B' && msg.isUncivil)
+          ? `<button
+              type="button"
+              onclick="toggleOriginalMessage('${msg.id}')"
+              title="Tone adjusted • Click to view original"
+              class="inline-flex items-center gap-0.5 text-[10px] text-japandi-muted/80 hover:text-japandi-ink transition-colors px-1 py-0.5 rounded hover:bg-japandi-border/50"
+            >
+              <span>✦</span>
+              <span>Adjusted</span>
+            </button>`
+          : '';
+
+        const metaHtml = `
+          <div class="flex items-center gap-1.5 mb-1 px-1 ${isOwn ? 'flex-row-reverse' : ''}">
+            <span class="text-[11px] font-semibold text-japandi-ink">${escapeHtml(msg.senderName)}</span>
+            <span class="text-[10px] text-japandi-muted">${escapeHtml(msg.time)}</span>
+            ${subtleBadge}
+          </div>
+        `;
+
+        const bubbleStyle = isOwn
+          ? 'bg-japandi-sage text-white rounded-2xl rounded-tr-sm shadow-xs'
+          : 'bg-white text-japandi-ink border border-japandi-border rounded-2xl rounded-tl-sm shadow-xs';
+
+        if (!msg.isUncivil || activeCondition !== 'B') {
+          wrapper.innerHTML = `
+            ${metaHtml}
+            <div class="max-w-[85%] px-3.5 py-2.5 text-sm leading-relaxed ${bubbleStyle}">
+              ${escapeHtml(msg.civilText)}
+            </div>
+          `;
+        } else {
+          wrapper.innerHTML = `
+            ${metaHtml}
+            <div
+              onclick="toggleOriginalMessage('${msg.id}')"
+              role="button"
+              tabindex="0"
+              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleOriginalMessage('${msg.id}');}"
+              title="Click to show or hide the original message"
+              class="max-w-[85%] px-3.5 py-2.5 text-sm leading-relaxed cursor-pointer transition-opacity hover:opacity-95 ${bubbleStyle}"
+            >
+              <div>${escapeHtml(msg.civilText)}</div>
+              ${msg.showOriginal ? `
+                <div class="mt-2 pt-1.5 border-t border-japandi-border/80 text-japandi-muted text-xs italic leading-relaxed">
+                  <span class="not-italic font-medium opacity-75">Original:</span> "${escapeHtml(msg.originalText)}"
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        container.appendChild(wrapper);
+      });
+
+      if (scrollToBottom) {
+        container.scrollTop = container.scrollHeight;
+      }
+    }
+  </script>
+</body>
+</html>
